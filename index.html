@@ -492,6 +492,30 @@
     text-decoration:none;
   }
   .novedad-card .novedad-link:hover{text-decoration:underline;}
+
+  /* ---------- Compartir novedad ---------- */
+  .compartir{position:relative;display:inline-block;margin-top:14px;vertical-align:middle;}
+  .fuente + .compartir,.novedad-link + .compartir{margin-left:14px;}
+  .btn-compartir{
+    display:inline-flex;align-items:center;gap:6px;
+    background:none;border:1px solid #d9d6ee;border-radius:999px;
+    padding:5px 12px;cursor:pointer;
+    font:inherit;font-size:0.85rem;font-weight:700;color:var(--azul);
+  }
+  .btn-compartir:hover{background:#f3f2fb;}
+  .btn-compartir svg{width:15px;height:15px;}
+  .compartir-menu{
+    position:absolute;left:0;top:calc(100% + 6px);z-index:50;
+    min-width:190px;background:#fff;border:1px solid #e4e2f2;border-radius:10px;
+    box-shadow:0 8px 24px rgba(20,20,70,0.14);padding:6px;display:none;
+  }
+  .compartir.abierto .compartir-menu{display:block;}
+  .compartir-menu a,.compartir-menu button{
+    display:block;width:100%;text-align:left;background:none;border:0;
+    padding:8px 10px;border-radius:6px;cursor:pointer;
+    font:inherit;font-size:0.88rem;color:var(--azul-dark);text-decoration:none;
+  }
+  .compartir-menu a:hover,.compartir-menu button:hover{background:#f3f2fb;}
   .novedades-estado{
     grid-column:1/-1;
     text-align:center;
@@ -1318,6 +1342,7 @@
           + '<h3>' + esc(titulo) + '</h3>'
           + (resumen ? '<p>' + esc(resumen) + '</p>' : '')
           + '<a class="novedad-link" href="' + esc(enlace) + '">Leer más →</a>'
+          + botonCompartir(titulo, resumen, slugify(titulo))
           + '</div>'
           + '</article>';
       }).join('');
@@ -1328,6 +1353,71 @@
     }
   }
   cargarNovedades();
+
+  /* ---------- Compartir novedad ----------
+     En celulares usa el menú nativo del dispositivo (Web Share API).
+     En computadoras muestra un menú con las redes más usadas. */
+  function botonCompartir(titulo, resumen, slug){
+    const url = new URL('novedades.html#' + slug, location.href).href;
+    return '<div class="compartir" data-url="' + esc(url) + '" data-titulo="' + esc(titulo) + '" data-texto="' + esc(resumen || '') + '">'
+      + '<button type="button" class="btn-compartir" aria-haspopup="true" aria-expanded="false">'
+      + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+      + '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>'
+      + '<line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>'
+      + 'Compartir</button>'
+      + '<div class="compartir-menu" role="menu"></div>'
+      + '</div>';
+  }
+
+  function menuCompartir(box){
+    const url = box.dataset.url, titulo = box.dataset.titulo;
+    const u = encodeURIComponent(url), t = encodeURIComponent(titulo);
+    const ops = [
+      ['WhatsApp', 'https://wa.me/?text=' + encodeURIComponent(titulo + ' ' + url)],
+      ['Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + u],
+      ['X (Twitter)', 'https://twitter.com/intent/tweet?text=' + t + '&url=' + u],
+      ['LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' + u],
+      ['Telegram', 'https://t.me/share/url?url=' + u + '&text=' + t],
+      ['Correo electrónico', 'mailto:?subject=' + t + '&body=' + encodeURIComponent(titulo + '\n\n' + url)]
+    ];
+    return ops.map(o => '<a role="menuitem" href="' + esc(o[1]) + '" target="_blank" rel="noopener">' + o[0] + '</a>').join('')
+      + '<button type="button" role="menuitem" class="copiar-enlace">Copiar enlace</button>';
+  }
+
+  function cerrarMenusCompartir(excepto){
+    document.querySelectorAll('.compartir.abierto').forEach(b => {
+      if (b !== excepto){ b.classList.remove('abierto'); b.querySelector('.btn-compartir').setAttribute('aria-expanded','false'); }
+    });
+  }
+
+  document.addEventListener('click', async function(e){
+    const btn = e.target.closest('.btn-compartir');
+    if (btn){
+      const box = btn.closest('.compartir');
+      const datos = { title: box.dataset.titulo, text: box.dataset.texto || box.dataset.titulo, url: box.dataset.url };
+      if (navigator.share && (!navigator.canShare || navigator.canShare(datos))){
+        try { await navigator.share(datos); } catch (err) { /* el usuario canceló */ }
+        return;
+      }
+      const menu = box.querySelector('.compartir-menu');
+      if (!menu.innerHTML) menu.innerHTML = menuCompartir(box);
+      const abrir = !box.classList.contains('abierto');
+      cerrarMenusCompartir(box);
+      box.classList.toggle('abierto', abrir);
+      btn.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+      return;
+    }
+    const copiar = e.target.closest('.copiar-enlace');
+    if (copiar){
+      const url = copiar.closest('.compartir').dataset.url;
+      try { await navigator.clipboard.writeText(url); copiar.textContent = '¡Enlace copiado!'; }
+      catch (err) { window.prompt('Copiá el enlace:', url); }
+      setTimeout(() => { copiar.textContent = 'Copiar enlace'; cerrarMenusCompartir(); }, 1200);
+      return;
+    }
+    if (!e.target.closest('.compartir-menu')) cerrarMenusCompartir();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarMenusCompartir(); });
 
   const contactoForm = document.getElementById('contactoForm');
   const contactoStatus = document.getElementById('contactoStatus');
