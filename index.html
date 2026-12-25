@@ -1452,6 +1452,20 @@
   });
 </script>
 
+<!-- Valores 2027 (Acta CD N° 25): matrícula y cuota cambian solas cuando termina el 31/12/2026, hora de Córdoba. -->
+<script>
+  (function () {
+    var CAMBIO = Date.parse('2027-01-01T00:00:00-03:00');
+    function aplicar() {
+      document.querySelector('.monto-box .monto').textContent = '$30.000';
+      document.querySelector('.monto-box .cuota-monto').textContent = '$8.000';
+    }
+    var falta = CAMBIO - Date.now();
+    if (falta <= 0) aplicar();
+    else if (falta < 86400000) setTimeout(aplicar, falta);
+  })();
+</script>
+
 <script src="/navidad/aviso.js" defer></script>
 </body>
 </html>
